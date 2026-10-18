@@ -1,0 +1,12 @@
+{
+  "appId": "com.kelimece.game",
+  "appName": "KELİMECE",
+  "webDir": "www",
+  "backgroundColor": "#E8EEF0",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}
