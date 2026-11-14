@@ -29,4 +29,22 @@ if (!g.includes('kelimece-debug.keystore')) {
     }$1`);
 }
 fs.writeFileSync(gradlePath, g);
+
+// 4) WebView: kein Überziehen/Wackeln (Overscroll aus)
+const dir = 'android/app/src/main/java/com/kelimece/game';
+fs.mkdirSync(dir, {recursive: true});
+fs.writeFileSync(dir + '/MainActivity.java', `package com.kelimece.game;
+
+import android.os.Bundle;
+import android.view.View;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getBridge().getWebView().setOverScrollMode(View.OVER_SCROLL_NEVER);
+    }
+}
+`);
 console.log('Android-Projekt angepasst: Hochformat, Version', pkg.version, '(Build', code + ')');
