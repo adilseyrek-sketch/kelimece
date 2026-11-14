@@ -266,6 +266,14 @@ dialog::backdrop{background:rgba(5,14,16,.6)}
 .statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 12px}.statgrid div{background:var(--ground);border-radius:12px;padding:10px 6px;text-align:center}.statgrid b{display:block;font:700 22px var(--slab)}.statgrid span{font-size:12px;color:var(--ink-soft)}
 .hist{display:flex;flex-direction:column;gap:6px;font-size:14px}.hist div{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--ground)}.hist .w{color:var(--good);font-weight:700}.hist .l{color:var(--cpu);font-weight:700}
 
+.og-box{margin-bottom:14px}.og-box[hidden]{display:none}.og-box legend small{font-weight:600;color:var(--ink-soft);margin-left:6px}
+.og{display:flex;gap:6px;margin-bottom:8px}
+.ogm{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;border:1.5px solid var(--h3);background:var(--sel);border-radius:14px;padding:8px 12px;color:var(--ink)}
+.ogm .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 18px var(--slab);flex:none}
+.ogm .txt{flex:1;min-width:0;display:flex;flex-direction:column}.ogm small{color:var(--ink-soft);font-size:13px}
+.ogm .lvl{font-weight:700;font-size:13px;color:var(--h3)}
+.ogx{width:46px;flex:none;border:1.5px solid var(--line);background:var(--panel);border-radius:14px;font-size:16px;color:var(--ink-soft)}
+
 </style>
 </head>
 <body>
@@ -280,6 +288,7 @@ dialog::backdrop{background:rgba(5,14,16,.6)}
         <label for="nameInput">Adın</label>
         <input id="nameInput" type="text" maxlength="14" placeholder="Sen" autocomplete="off" spellcheck="false">
       </div>
+      <fieldset class="levels og-box" id="openGames" hidden></fieldset>
       <fieldset class="levels" id="levels"><legend>Rakibini seç</legend></fieldset>
       <button class="primary big" id="startBtn" disabled>Sözlük yükleniyor…</button>
       <p class="stats" id="stats"></p>
@@ -855,9 +864,23 @@ function buildStart() {
   markLevel();
   $('#nameInput').value = prefs.name;
   $('#nameInput').addEventListener('input', e => { prefs.name = e.target.value; savePrefs(); });
-  renderStats();
+  renderStats(); renderOpen();
 }
 function markLevel() { $$('.lv').forEach(l => { const on = l.dataset.k === prefs.level; l.classList.toggle('on', on); $('input', l).checked = on; }); }
+const fmtDate = t => new Date(t).toLocaleDateString('tr', {day: 'numeric', month: 'short'});
+function renderOpen() {
+  const box = $('#openGames'), list = openGames();
+  box.hidden = !list.length;
+  box.innerHTML = list.length ? `<legend>Devam eden oyunlar <small>${list.length}/${MAX_OPEN}</small></legend>` + list.map(g => {
+    const o = OPP[g.level];
+    return `<div class="og"><button class="ogm" data-resume="${g.id}"><span class="av" style="background:${o.color}">${esc(o.name[0])}</span><span class="txt"><b>${esc(o.name)} · ${o.label}</b><small>${g.h} – ${g.c} · ${fmtDate(g.saved)}</small></span><span class="lvl">Devam et</span></button><button class="ogx" data-drop="${g.id}" aria-label="Oyunu sil">✕</button></div>`;
+  }).join('') : '';
+}
+$('#openGames').addEventListener('click', async e => {
+  const r = e.target.closest('[data-resume]'), x = e.target.closest('[data-drop]');
+  if (r) { Sound.unlock(); resumeGame(r.dataset.resume); }
+  else if (x) { const ok = await confirmDlg('Oyun silinsin mi?', 'Bu açık oyun kalıcı olarak silinir.', 'Sil'); if (ok) { dropGame(x.dataset.drop); renderOpen(); renderStats(); } }
+});
 function renderStats() {
   const s = prefs.stats;
   $('#stats').textContent = s.games ? `${s.games} oyun · ${s.wins} galibiyet · en yüksek skor ${s.best}` : 'İlk oyununu oynamaya hazır mısın?';
@@ -869,6 +892,7 @@ function openStats() {
     <div><b>${s.games}</b><span>Oyun</span></div><div><b>${s.wins}</b><span>Galibiyet</span></div><div><b>${lose}</b><span>Yenilgi</span></div>
     <div><b>${s.draws}</b><span>Beraberlik</span></div><div><b>%${rate}</b><span>Kazanma oranı</span></div><div><b>${s.best}</b><span>En yüksek skor</span></div></div>
     ${s.games ? `<p class="word-sub">Ortalama skor: <b>${Math.round(s.total / s.games)}</b>${s.bestWord ? ` · En iyi kelime: <b>${esc(s.bestWord.word)}</b> (${s.bestWord.score} puan)` : ''}</p>` : '<p class="word-sub">Henüz oyun yok.</p>'}
+    ${openGames().length ? `<h2 style="font-size:18px;margin:14px 0 8px">Tamamlanmamış oyunlar</h2><div class="hist">${openGames().map(g => `<div><span>${fmtDate(g.saved)} · ${esc(OPP[g.level].name)}</span><span>${g.h}–${g.c} · Tamamlanmamış</span></div>`).join('')}</div><p class="word-sub" style="margin-top:6px">Tamamlanmamış oyunlar istatistiğe sayılmaz.</p>` : ''}
     ${s.recent.length ? `<h2 style="font-size:18px;margin:14px 0 8px">Son oyunlar</h2><div class="hist">${s.recent.map(g => `<div><span>${new Date(g.d).toLocaleDateString('tr')} · ${esc(g.o)}</span><span class="${g.r === 'win' ? 'w' : g.r === 'lose' ? 'l' : ''}">${g.h}–${g.c} · ${lab[g.r] || ''}</span></div>`).join('')}</div>` : ''}`;
   openDlg('#dStats');
 }
@@ -879,18 +903,42 @@ let cells = [];
 const PCLS = {a: 'h2', b: 'h3', c: 'k2', d: 'k3', '*': 'k2 star'};
 const PLBL = {a: 'H2', b: 'H3', c: 'K2', d: 'K3', '*': '★'};
 
+/* ---------- Spielstände (bis zu 3 offene Spiele) ---------- */
+const MAX_OPEN = 3;
+const openGames = () => { const a = store.get('games', []); return Array.isArray(a) ? a : []; };
+const hasHumanMove = g => g.history.some(x => x.who === 'human');
+function saveGame() {
+  if (!G || G.over || G.cpuPlacing || !hasHumanMove(G)) return;
+  const snap = {level: G.level, board: G.board, bag: G.bag, racks: G.racks, scores: G.scores, turn: G.turn, passes: G.passes, history: G.history,
+    last: G.last, pending: G.pending, playedWords: G.playedWords, bonus: G.bonus};
+  const list = openGames().filter(x => x.id !== G.id);
+  list.unshift({id: G.id, started: G.started, saved: Date.now(), level: G.level, h: G.scores.human, c: G.scores.cpu, snap});
+  store.set('games', list.slice(0, MAX_OPEN));
+}
+function dropGame(id) { store.set('games', openGames().filter(x => x.id !== id)); }
+function loadGame(id) {
+  const rec = openGames().find(x => x.id === id); if (!rec) return false;
+  const s = rec.snap;
+  G = Object.assign({}, s, {id: rec.id, started: rec.started, opp: OPP[s.level], over: false, selected: null, busy: false, zoom: false, popKey: -1, token: Math.random(), cpuPlacing: false});
+  return true;
+}
+
 function newGame(level) {
   const bag = E.makeBag(), human = [], cpu = [];
   E.draw(bag, human); E.draw(bag, cpu);
   G = {level, opp: OPP[level], board: E.newBoard(), bag, racks: {human, cpu}, scores: {human: 0, cpu: 0}, turn: 'human', passes: 0,
-    history: [], last: null, over: false, pending: [], selected: null, busy: false, zoom: false, playedWords: [], popKey: -1, token: Math.random(), bonus: E.pickBonus()};
+    history: [], last: null, over: false, pending: [], selected: null, busy: false, zoom: false, playedWords: [], popKey: -1, token: Math.random(), bonus: E.pickBonus(), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), started: Date.now()};
   if (Math.random() < .5) G.turn = 'cpu';
 }
 
 function showScreen(which) { $('#start').hidden = which !== 'start'; $('#game').hidden = which !== 'game'; window.scrollTo(0, 0); $$('.screen').forEach(x => { x.scrollTop = 0; }); }
 
 function startGame() {
-  newGame(prefs.level);
+  if (openGames().length >= MAX_OPEN) { toast('En fazla 3 açık oyun olabilir. Önce birini bitir ya da sil.'); return; }
+  newGame(prefs.level); enterGame(false);
+}
+function resumeGame(id) { if (loadGame(id)) enterGame(true); }
+function enterGame(resume) {
   showScreen('game');
   $('#oppAv').textContent = G.opp.name[0]; $('#oppAv').style.background = G.opp.color; $('#oppName').textContent = G.opp.name;
   $('#youAv').textContent = playerName()[0].toLocaleUpperCase('tr'); $('#youAv').style.background = 'var(--you)';
@@ -898,8 +946,8 @@ function startGame() {
   hideBubble();
   sizeBoard(); setZoom(prefs.zoom); renderAll();
   const tk = G.token;
-  setTimeout(() => { if (G && G.token === tk) { showBubble(say('start')); } }, 500);
-  if (G.turn === 'cpu') setTimeout(() => { if (G && G.token === tk) cpuTurn(); }, 1300);
+  if (!resume) setTimeout(() => { if (G && G.token === tk) { showBubble(say('start')); } }, 500);
+  if (G.turn === 'cpu') setTimeout(() => { if (G && G.token === tk) cpuTurn(); }, resume ? 600 : 1300);
 }
 
 /* ---------- Çizim ---------- */
@@ -1010,7 +1058,7 @@ function renderActions() {
   $('#passBtn').disabled = !can;
   $('#swapBtn').disabled = !(can && G.bag.length > 0 && !G.pending.length);
 }
-function renderAll() { renderBoard(); renderRack(); renderScores(); renderLast(); renderHistory(); renderPreview(); renderActions(); }
+function renderAll() { renderBoard(); renderRack(); renderScores(); renderLast(); renderHistory(); renderPreview(); renderActions(); saveGame(); }
 
 /* ---------- Toast / balon ---------- */
 let toastT = null, bubT = null;
@@ -1309,12 +1357,14 @@ async function cpuTurn() {
   }
   // taşları tek tek koy
   const order = mv.placed.slice().sort((a, b) => a.r - b.r || a.c - b.c);
+  G.cpuPlacing = true;
   for (const p of order) {
     G.board[p.r][p.c] = {ch: p.ch, joker: p.joker}; G.popKey = p.r * N + p.c; Sound.click(); renderBoard();
     await sleep(170);
     if (!G || G.token !== tk) return;
   }
-  for (const p of order) G.board[p.r][p.c] = null;   // commit() yerleştirir ve puanı yazar
+  for (const p of order) G.board[p.r][p.c] = null;
+  G.cpuPlacing = false;   // commit() yerleştirir ve puanı yazar
   const ev = E.evaluatePlay(G.board, mv.placed, WORDS, G.bonus);
   commit('cpu', mv.placed, ev);
   afterMove('cpu', ev);
@@ -1322,7 +1372,7 @@ async function cpuTurn() {
 
 /* ---------- Oyun sonu ---------- */
 function finishGame(reason) {
-  G.over = true; G.busy = false; G.pending = []; renderAll();
+  G.over = true; G.busy = false; G.pending = []; dropGame(G.id); renderAll();
   const h = G.scores.human, c = G.scores.cpu, res = h > c ? 'win' : h < c ? 'lose' : 'draw';
   const st = prefs.stats; st.games++; st.total += h; if (res === 'win') st.wins++; else if (res === 'draw') st.draws++;
   st.best = Math.max(st.best, h); st.recent.unshift({d: Date.now(), o: G.opp.name, h, c, r: res}); st.recent = st.recent.slice(0, 15); G.counted = true;
@@ -1349,7 +1399,7 @@ $('#resultBody').addEventListener('click', e => {
   if (e.target.id === 'resHome') { $('#dResult').close(); toHome(); }
 });
 function toHome() {
-  if (G) G.token = Math.random(); showScreen('start'); renderStats(); }
+  if (G) G.token = Math.random(); showScreen('start'); renderStats(); renderOpen(); }
 
 /* ---------- Harf tablosu ---------- */
 function openTable() {
@@ -1375,10 +1425,7 @@ $('#swapBtn').addEventListener('click', openSwap);
 $('#tableBtn').addEventListener('click', openTable);
 $('#statsBtn').addEventListener('click', openStats);
 $('#settingsBtn').addEventListener('click', () => { $('#nameInput2').value = prefs.name; syncToggles(); openDlg('#dSettings'); });
-$('#homeBtn').addEventListener('click', async () => {
-  if (G && !G.over) { const ok = await confirmDlg('Oyundan çıkılsın mı?', 'Bu oyun kaydedilmez.', 'Çık'); if (!ok) return; }
-  toHome();
-});
+$('#homeBtn').addEventListener('click', () => { saveGame(); toHome(); });
 $('#zoomBtn').addEventListener('click', () => setZoom(!G.zoom));
 $('#nameInput2').addEventListener('input', e => { prefs.name = e.target.value; savePrefs(); if (G) { renderScores(); renderLast(); $('#youAv').textContent = playerName()[0].toLocaleUpperCase('tr'); } $('#nameInput').value = prefs.name; });
 $('#darkChip').addEventListener('click', () => setDark(!isDark()));
@@ -1387,8 +1434,8 @@ $('#soundChip').addEventListener('click', () => setSound(!prefs.sound));
 $('#soundSwitch').addEventListener('click', () => setSound(!prefs.sound));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncToggles);
 window.addEventListener('resize', sizeBoard);
-document.addEventListener('visibilitychange', () => { if (document.hidden) savePrefs(); });
-window.addEventListener('pagehide', savePrefs);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { savePrefs(); saveGame(); } });
+window.addEventListener('pagehide', () => { savePrefs(); saveGame(); });
 
 /* ---------- Başlat ---------- */
 buildBoard(); buildStart(); applyTheme();
