@@ -146,7 +146,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .board-wrap{touch-action:none}
 .board-wrap.zoomed{overflow:auto;overscroll-behavior:none;touch-action:pan-x pan-y;scrollbar-width:none}
 .board-wrap.zoomed::-webkit-scrollbar{display:none}
-.board{display:grid;grid-template-columns:repeat(15,1fr);gap:calc(var(--cs,24px)*.035);background:var(--frame);padding:calc(var(--cs,24px)*.06);width:calc(100% * var(--zoom,1));aspect-ratio:1;--t:var(--cs,24px)}
+.board{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));grid-template-rows:repeat(15,minmax(0,1fr));gap:calc(var(--cs,24px)*.035);background:var(--frame);padding:calc(var(--cs,24px)*.06);width:calc(100% * var(--zoom,1));aspect-ratio:1;--t:var(--cs,24px)}
 .cell{position:relative;background:var(--cell);border-radius:calc(var(--cs,24px)*.11);display:grid;place-items:center;min-width:0;min-height:0}
 .cell .lbl{font:800 calc(var(--cs,24px)*.52)/1 var(--ui);letter-spacing:-.03em;pointer-events:none}
 .cell.h2{background:var(--h2);color:var(--h2-ink)}
