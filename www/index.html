@@ -940,7 +940,23 @@ function newGame(level) {
   if (Math.random() < .5) G.turn = 'cpu';
 }
 
-function showScreen(which) { $('#start').hidden = which !== 'start'; $('#game').hidden = which !== 'game'; window.scrollTo(0, 0); $$('.screen').forEach(x => { x.scrollTop = 0; }); }
+let backGuard = false, ignorePop = false;   // Android-Zurueck-Taste im Spiel: erst nachfragen
+function showScreen(which) {
+  $('#start').hidden = which !== 'start'; $('#game').hidden = which !== 'game'; window.scrollTo(0, 0); $$('.screen').forEach(x => { x.scrollTop = 0; });
+  if (which === 'game' && !backGuard) { history.pushState({g: 1}, ''); backGuard = true; }
+  else if (which !== 'game' && backGuard) { backGuard = false; ignorePop = true; history.back(); }
+}
+window.addEventListener('popstate', async () => {
+  if (ignorePop) { ignorePop = false; return; }
+  if (!backGuard) return;
+  history.pushState({g: 1}, '');
+  const dlgs = $$('dialog[open]');
+  if (dlgs.length) { dlgs[dlgs.length - 1].close(); return; }
+  if (!G) return;
+  if (G.over) { saveGame(); toHome(); return; }
+  const ok = await confirmDlg('Oyundan çıkılsın mı?', 'Oyun kaydedilir, ana menüden devam edebilirsin.', 'Çık');
+  if (ok && backGuard) { saveGame(); toHome(); }
+});
 
 function startGame() {
   if (openGames().length >= MAX_OPEN) { toast('En fazla 3 açık oyun olabilir. Önce birini bitir ya da sil.'); return; }
