@@ -941,12 +941,22 @@ function newGame(level) {
   if (Math.random() < .5) G.turn = 'cpu';
 }
 
-let backGuard = false, ignorePop = false;   // Android-Zurueck-Taste im Spiel: erst nachfragen
+let backGuard = false, ignorePop = false;   // Fallback (Browser/aelteres WebView): Zurueck ueber History-Eintrag
+const CapApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+const NATIVE_BACK = !!(CapApp && CapApp.addListener);   // Android-APK: Zurueck-Taste direkt ueber das Capacitor-App-Plugin
 function showScreen(which) {
   $('#start').hidden = which !== 'start'; $('#game').hidden = which !== 'game'; window.scrollTo(0, 0); $$('.screen').forEach(x => { x.scrollTop = 0; });
+  if (NATIVE_BACK) return;
   if (which === 'game' && !backGuard) { history.pushState({g: 1}, ''); backGuard = true; }
   else if (which !== 'game' && backGuard) { backGuard = false; ignorePop = true; history.back(); }
 }
+function handleBack() {   // Zurueck-Taste: offenes Fenster schliessen; im Spiel -> Startseite (Spiel wird gespeichert); auf der Startseite -> App beenden
+  const dlgs = $$('dialog[open]');
+  if (dlgs.length) { dlgs[dlgs.length - 1].close(); return; }
+  if (!$('#game').hidden && G) { saveGame(); toHome(); return; }
+  if (CapApp && CapApp.exitApp) CapApp.exitApp();
+}
+if (NATIVE_BACK) CapApp.addListener('backButton', handleBack);
 window.addEventListener('popstate', async () => {
   if (ignorePop) { ignorePop = false; return; }
   if (!backGuard) return;
