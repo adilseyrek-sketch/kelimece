@@ -276,7 +276,7 @@ dialog::backdrop{background:rgba(5,14,16,.6)}
 .ogm .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 18px var(--slab);flex:none}
 .ogm .txt{flex:1;min-width:0;display:flex;flex-direction:column}.ogm small{color:var(--ink-soft);font-size:13px}
 .ogm .lvl{font-weight:700;font-size:13px;color:var(--h3)}
-.ogx{width:46px;flex:none;border:1.5px solid var(--line);background:var(--panel);border-radius:14px;font-size:16px;color:var(--ink-soft)}
+.ogx{padding:0 10px;min-width:58px;flex:none;font-weight:700;border:1.5px solid var(--line);background:var(--panel);border-radius:14px;font-size:13px;color:var(--ink-soft)}
 
 </style>
 </head>
@@ -877,13 +877,13 @@ function renderOpen() {
   box.hidden = !list.length;
   box.innerHTML = list.length ? `<legend>Devam eden oyunlar <small>${list.length}/${MAX_OPEN}</small></legend>` + list.map(g => {
     const o = OPP[g.level];
-    return `<div class="og"><button class="ogm" data-resume="${g.id}"><span class="av" style="background:${o.color}">${esc(o.name[0])}</span><span class="txt"><b>${esc(o.name)} · ${o.label}</b><small><span class="sc"><span class="nm">${esc(o.name)}</span><em class="${g.c > g.h ? 'lead' : ''}">${g.c}</em><span>–</span><em class="${g.h > g.c ? 'lead' : ''}">${g.h}</em><span class="nm">Sen</span></span><span class="dt">${fmtDate(g.saved)}</span></small></span><span class="lvl">Devam et</span></button><button class="ogx" data-drop="${g.id}" aria-label="Oyunu sil">✕</button></div>`;
+    return `<div class="og"><button class="ogm" data-resume="${g.id}"><span class="av" style="background:${o.color}">${esc(o.name[0])}</span><span class="txt"><b>${esc(o.name)} · ${o.label}</b><small><span class="sc"><span class="nm">${esc(o.name)}</span><em class="${g.c > g.h ? 'lead' : ''}">${g.c}</em><span>–</span><em class="${g.h > g.c ? 'lead' : ''}">${g.h}</em><span class="nm">Sen</span></span><span class="dt">${fmtDate(g.saved)}</span></small></span><span class="lvl">Devam et</span></button><button class="ogx" data-drop="${g.id}" aria-label="Pes et">Pes et</button></div>`;
   }).join('') : '';
 }
 $('#openGames').addEventListener('click', async e => {
   const r = e.target.closest('[data-resume]'), x = e.target.closest('[data-drop]');
   if (r) { Sound.unlock(); resumeGame(r.dataset.resume); }
-  else if (x) { const ok = await confirmDlg('Pes edilsin mi?', 'Oyun yenilgi olarak istatistiğe işlenir.', 'Pes et'); if (ok) { giveUp(x.dataset.drop); renderOpen(); renderStats(); } }
+  else if (x) { const ok = await confirmDlg('Pes edilsin mi?', 'Oyun yenilgi olarak istatistiğe işlenir.', 'Pes et'); if (ok && loadGame(x.dataset.drop)) { Sound.unlock(); finishGame('Pes ettin.', true); } }
 });
 function renderStats() {
   const s = prefs.stats;
@@ -1412,17 +1412,17 @@ async function cpuTurn() {
 }
 
 /* ---------- Oyun sonu ---------- */
-function finishGame(reason) {
-  G.over = true; G.busy = false; G.pending = []; dropGame(G.id); renderAll();
-  const h = G.scores.human, c = G.scores.cpu, res = h > c ? 'win' : h < c ? 'lose' : 'draw';
+function finishGame(reason, quit) {
+  G.over = true; G.busy = false; G.pending = []; dropGame(G.id); if (!quit) renderAll();
+  const h = G.scores.human, c = G.scores.cpu, res = quit ? 'lose' : h > c ? 'win' : h < c ? 'lose' : 'draw';
   const st = prefs.stats; st.games++; st.total += h; if (res === 'win') st.wins++; else if (res === 'draw') st.draws++;
-  st.best = Math.max(st.best, h); st.recent.unshift({d: Date.now(), o: G.opp.name, h, c, r: res}); st.recent = st.recent.slice(0, 15); G.counted = true;
+  st.best = Math.max(st.best, h); if (quit) st.quit++; st.recent.unshift(quit ? {d: Date.now(), o: G.opp.name, h, c, r: res, q: 1} : {d: Date.now(), o: G.opp.name, h, c, r: res}); st.recent = st.recent.slice(0, 15); G.counted = true;
   savePrefs(); renderStats();
   if (res === 'win') Sound.win(); else if (res === 'lose') Sound.lose();
-  if (res !== 'draw') showBubble(say(res === 'win' ? 'lose' : 'win'));
+  if (res !== 'draw' && !quit) showBubble(say(res === 'win' ? 'lose' : 'win'));
   setTimeout(() => {
     if (!G || !G.over) return;
-    const title = res === 'win' ? (prefs.name.trim() ? `Kazandın, ${esc(playerName())}!` : 'Kazandın!') : res === 'lose' ? `${esc(G.opp.name)} kazandı` : 'Berabere!';
+    const title = quit ? 'Pes ettin' : res === 'win' ? (prefs.name.trim() ? `Kazandın, ${esc(playerName())}!` : 'Kazandın!') : res === 'lose' ? `${esc(G.opp.name)} kazandı` : 'Berabere!';
     const best = G.playedWords.slice().sort((a, b) => b.score - a.score)[0];
     $('#resultBody').innerHTML = `
       <div class="result-top"><h2>${title}</h2><p class="word-sub">${esc(reason)}</p></div>
@@ -1431,7 +1431,7 @@ function finishGame(reason) {
       ${G.playedWords.length ? `<p class="word-sub" style="margin-top:10px">Oynadığın kelimeler (anlamı için dokun):</p><div class="chips">${G.playedWords.map((w, i) => `<button class="wchip" data-pw="${i}">${esc(w.word)}<small>${w.score}</small></button>`).join('')}</div>` : ''}
       <div class="row"><button class="ghostbtn" id="resHome">Ana menü</button><button class="primary" id="resAgain">Tekrar oyna</button></div>`;
     openDlg('#dResult');
-  }, 1300);
+  }, quit ? 0 : 1300);
 }
 $('#resultBody').addEventListener('click', e => {
   const w = e.target.closest('[data-pw]');
