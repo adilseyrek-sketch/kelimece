@@ -79,7 +79,8 @@ h1,h2,h3,p{margin:0}
 .tile.pend.hasbd{z-index:7}   /* Anzeige (✕/Punkte) darf nicht von Nachbarsteinen verdeckt werden */
 .tile.last{cursor:pointer;box-shadow:0 calc(var(--t)*.07) 0 var(--tile-edge),0 0 0 2.5px var(--ring)}
 .tile.last.you{--ring:var(--you);background:color-mix(in srgb,var(--you) 16%,var(--tile))}
-.tile.last.cpu{--ring:var(--cpu);background:color-mix(in srgb,var(--cpu) 44%,var(--tile));box-shadow:0 calc(var(--t)*.07) 0 color-mix(in srgb,var(--cpu) 60%,var(--tile-edge)),0 0 0 3px var(--cpu),0 0 calc(var(--t)*.55) var(--cpu);animation:lastpulse 1.1s ease-out 3}
+.tile.last.cpu{--ring:var(--cpu);background:color-mix(in srgb,var(--cpu) 70%,#2a1210);color:#fff;box-shadow:0 calc(var(--t)*.07) 0 #3a1512,0 0 0 1.5px var(--cpu),0 0 calc(var(--t)*.4) color-mix(in srgb,var(--cpu) 60%,transparent);animation:lastpulse 1.1s ease-out 3}
+.tile.last.cpu i{color:#fff}
 @keyframes lastpulse{0%,100%{filter:none}50%{filter:brightness(1.12) saturate(1.25)}}
 .bd{position:absolute;z-index:6;top:calc(var(--t)*-.66);right:calc(var(--t)*-.62);min-width:calc(var(--t)*.9);height:calc(var(--t)*.68);padding:0 calc(var(--t)*.14);border-radius:999px;display:grid;place-items:center;font:800 calc(var(--t)*.46)/1 var(--ui);color:#fff;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.45);font-style:normal;transform:none}
 .bd.ok{background:#1C7A55}.bd.no{background:#B3322C}
@@ -876,7 +877,7 @@ function renderOpen() {
   box.hidden = !list.length;
   box.innerHTML = list.length ? `<legend>Devam eden oyunlar <small>${list.length}/${MAX_OPEN}</small></legend>` + list.map(g => {
     const o = OPP[g.level];
-    return `<div class="og"><button class="ogm" data-resume="${g.id}"><span class="av" style="background:${o.color}">${esc(o.name[0])}</span><span class="txt"><b>${esc(o.name)} · ${o.label}</b><small><span class="sc"><span class="nm">Sen</span><em class="${g.h > g.c ? 'lead' : ''}">${g.h}</em><span>–</span><em class="${g.c > g.h ? 'lead' : ''}">${g.c}</em><span class="nm">${esc(o.name)}</span></span><span class="dt">${fmtDate(g.saved)}</span></small></span><span class="lvl">Devam et</span></button><button class="ogx" data-drop="${g.id}" aria-label="Oyunu sil">✕</button></div>`;
+    return `<div class="og"><button class="ogm" data-resume="${g.id}"><span class="av" style="background:${o.color}">${esc(o.name[0])}</span><span class="txt"><b>${esc(o.name)} · ${o.label}</b><small><span class="sc"><span class="nm">${esc(o.name)}</span><em class="${g.c > g.h ? 'lead' : ''}">${g.c}</em><span>–</span><em class="${g.h > g.c ? 'lead' : ''}">${g.h}</em><span class="nm">Sen</span></span><span class="dt">${fmtDate(g.saved)}</span></small></span><span class="lvl">Devam et</span></button><button class="ogx" data-drop="${g.id}" aria-label="Oyunu sil">✕</button></div>`;
   }).join('') : '';
 }
 $('#openGames').addEventListener('click', async e => {
@@ -954,8 +955,7 @@ window.addEventListener('popstate', async () => {
   if (dlgs.length) { dlgs[dlgs.length - 1].close(); return; }
   if (!G) return;
   if (G.over) { saveGame(); toHome(); return; }
-  const ok = await confirmDlg('Oyundan çıkılsın mı?', 'Oyun kaydedilir, ana menüden devam edebilirsin.', 'Çık');
-  if (ok && backGuard) { saveGame(); toHome(); }
+  saveGame(); toHome();
 });
 
 function startGame() {
@@ -1416,7 +1416,7 @@ function finishGame(reason) {
     const best = G.playedWords.slice().sort((a, b) => b.score - a.score)[0];
     $('#resultBody').innerHTML = `
       <div class="result-top"><h2>${title}</h2><p class="word-sub">${esc(reason)}</p></div>
-      <div class="final"><div class="${res === 'win' ? 'win' : ''}"><span class="s">${h}</span><span class="n">${esc(playerName())}</span></div><span class="n">–</span><div class="${res === 'lose' ? 'win' : ''}"><span class="s">${c}</span><span class="n">${esc(G.opp.name)}</span></div></div>
+      <div class="final"><div class="${res === 'lose' ? 'win' : ''}"><span class="s">${c}</span><span class="n">${esc(G.opp.name)}</span></div><span class="n">–</span><div class="${res === 'win' ? 'win' : ''}"><span class="s">${h}</span><span class="n">${esc(playerName())}</span></div></div>
       ${best ? `<p class="word-sub" style="text-align:center">En iyi hamlen: <b style="font-family:var(--slab);font-size:17px">${esc(best.word)}</b> · ${best.score} puan</p>` : ''}
       ${G.playedWords.length ? `<p class="word-sub" style="margin-top:10px">Oynadığın kelimeler (anlamı için dokun):</p><div class="chips">${G.playedWords.map((w, i) => `<button class="wchip" data-pw="${i}">${esc(w.word)}<small>${w.score}</small></button>`).join('')}</div>` : ''}
       <div class="row"><button class="ghostbtn" id="resHome">Ana menü</button><button class="primary" id="resAgain">Tekrar oyna</button></div>`;
