@@ -186,7 +186,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .history{display:none;order:6}
 .shake{animation:shake .35s}
 @keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:200;background:var(--ink);color:var(--ground);padding:11px 18px;border-radius:12px;font-weight:600;font-size:15px;max-width:min(92vw,420px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:bub .2s ease-out}
+.toast{white-space:pre-line;position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:200;background:var(--ink);color:var(--ground);padding:11px 18px;border-radius:12px;font-weight:600;font-size:15px;max-width:min(92vw,420px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:bub .2s ease-out}
 
 /* ---------- Diyaloglar ---------- */
 dialog{border:0;padding:0;border-radius:20px;background:var(--panel);color:var(--ink);width:min(440px,calc(100% - 24px));max-height:min(88dvh,740px);box-shadow:0 24px 70px rgba(0,0,0,.45)}
@@ -377,6 +377,7 @@ dialog::backdrop{background:rgba(5,14,16,.6)}
     </div>
     <div class="setrow"><span id="lblDark">Koyu mod</span><button class="switch" id="darkSwitch" role="switch" aria-checked="false" aria-labelledby="lblDark"></button></div>
     <div class="setrow"><span id="lblSound">Ses efektleri</span><button class="switch" id="soundSwitch" role="switch" aria-checked="true" aria-labelledby="lblSound"></button></div>
+    <div class="setrow"><span id="lblBest">En iyi hamle onayı</span><button class="switch" id="bestSwitch" role="switch" aria-checked="false" aria-labelledby="lblBest"></button></div>
     <div class="row"><button class="primary" data-close>Tamam</button></div>
   </div>
 </dialog>
@@ -741,10 +742,10 @@ const store = {
   set(k, v) { try { localStorage.setItem('kelimece:' + k, JSON.stringify(v)); } catch (e) {} }
 };
 const prefs = {
-  name: store.get('name', ''), theme: store.get('theme', null), sound: store.get('sound', true), level: store.get('level', 'medium'),
+  name: store.get('name', ''), theme: store.get('theme', null), sound: store.get('sound', true), level: store.get('level', 'medium'), bestConfirm: store.get('bestconfirm', false),
   stats: Object.assign({games: 0, wins: 0, draws: 0, quit: 0, best: 0, total: 0, bestWord: null, recent: []}, store.get('stats', {})), zoom: store.get('zoom', false)
 };
-const savePrefs = () => { store.set('name', prefs.name); store.set('theme', prefs.theme); store.set('sound', prefs.sound); store.set('level', prefs.level); store.set('stats', prefs.stats); store.set('zoom', prefs.zoom); };
+const savePrefs = () => { store.set('name', prefs.name); store.set('theme', prefs.theme); store.set('sound', prefs.sound); store.set('level', prefs.level); store.set('stats', prefs.stats); store.set('zoom', prefs.zoom); store.set('bestconfirm', prefs.bestConfirm); };
 const playerName = () => (prefs.name || '').trim() || 'Sen';
 
 /* ---------- Rakipler ---------- */
@@ -845,6 +846,7 @@ function syncToggles() {
   $('#darkSwitch').setAttribute('aria-checked', isDark());
   $('#soundChip').setAttribute('aria-pressed', prefs.sound);
   $('#soundSwitch').setAttribute('aria-checked', prefs.sound);
+  $('#bestSwitch').setAttribute('aria-checked', prefs.bestConfirm);
 }
 function setDark(on) { prefs.theme = on ? 'dark' : 'light'; savePrefs(); applyTheme(); }
 function setSound(on) { prefs.sound = on; savePrefs(); syncToggles(); if (on) Sound.blip(); }
@@ -1097,8 +1099,8 @@ function renderAll() { renderBoard(); renderRack(); renderScores(); renderLast()
 
 /* ---------- Toast / balon ---------- */
 let toastT = null, bubT = null;
-function toast(msg) {
-  const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600);
+function toast(msg, ms) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms || 2600);
 }
 function showBubble(text) {
   if (!text) return;
@@ -1301,7 +1303,29 @@ function humanPlay() {
   if (!G.pending.length) { toast('Önce taş yerleştir.'); return; }
   const placed = currentPlaced(), ev = E.evaluatePlay(G.board, placed, WORDS, G.bonus);
   if (!ev.ok) { Sound.error(); shakeBoard(); toast(ev.error); return; }
+  let best = null;
+  if (prefs.bestConfirm) {   // vor dem Zug: alle Moeglichkeiten berechnen (Stein-Rack enthaelt die gelegten Steine noch)
+    try {
+      const all = E.genMoves(G.board, G.racks.human, TRIE, WORDS, G.bonus);
+      let max = -1; for (const m of all) if (m.score > max) max = m.score;
+      const mk = pl => pl.slice().sort((a, b) => a.r - b.r || a.c - b.c).map(q => q.r + ',' + q.c + q.ch).join('|'), mine = mk(placed);
+      if (ev.score >= max) {
+        const own = ev.words[0].word, seen = new Set([own]), alt = []; let same = false;
+        for (const m of all) {
+          if (m.score !== max || mk(m.placed) === mine) continue;
+          const w = m.words[0].word;
+          if (w === own) same = true; else if (!seen.has(w)) { seen.add(w); alt.push(w); }
+        }
+        if (same) alt.push(own + ' (başka yerde)');
+        best = {score: ev.score, alt};
+      }
+    } catch (e) { best = null; }
+  }
   commit('human', placed, ev);
+  if (best) {
+    const alts = best.alt.length ? '\nEşit değerde diğer hamleler: ' + best.alt.slice(0, 5).join(', ') + (best.alt.length > 5 ? ` (+${best.alt.length - 5})` : '') : '';
+    toast(`✓ En iyi hamle (${best.score} puan)${alts}`, 6000);
+  }
   afterMove('human', ev);
 }
 function commit(who, placed, ev) {
@@ -1473,6 +1497,7 @@ $('#darkChip').addEventListener('click', () => setDark(!isDark()));
 $('#darkSwitch').addEventListener('click', () => setDark(!isDark()));
 $('#soundChip').addEventListener('click', () => setSound(!prefs.sound));
 $('#soundSwitch').addEventListener('click', () => setSound(!prefs.sound));
+$('#bestSwitch').addEventListener('click', () => { prefs.bestConfirm = !prefs.bestConfirm; savePrefs(); syncToggles(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncToggles);
 window.addEventListener('resize', sizeBoard);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { savePrefs(); saveGame(); } });
