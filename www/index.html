@@ -81,6 +81,8 @@ h1,h2,h3,p{margin:0}
 .tile.last.you{--ring:var(--you);background:color-mix(in srgb,var(--you) 16%,var(--tile))}
 .tile.last.cpu{--ring:var(--cpu);background:color-mix(in srgb,var(--cpu) 70%,#2a1210);color:#fff;box-shadow:0 calc(var(--t)*.07) 0 #3a1512,0 0 0 1.5px var(--cpu),0 0 calc(var(--t)*.4) color-mix(in srgb,var(--cpu) 60%,transparent);animation:lastpulse 1.1s ease-out 3}
 .tile.last.cpu i{color:#fff}
+.ghostwrap{position:absolute;inset:0;z-index:9;pointer-events:none;opacity:.5}.ghostwrap .tile{box-shadow:0 0 0 2px var(--ink)}
+.tile.last.joker.you{--jk:#9A4A00}.tile.last.joker.cpu{--jk:#FFE066}.tile.last.joker b{font-style:italic}.tile.joker.pend{--jk:#2F63B0}
 @keyframes lastpulse{0%,100%{filter:none}50%{filter:brightness(1.12) saturate(1.25)}}
 .bd{position:absolute;z-index:6;top:calc(var(--t)*-.66);right:calc(var(--t)*-.62);min-width:calc(var(--t)*.9);height:calc(var(--t)*.68);padding:0 calc(var(--t)*.14);border-radius:999px;display:grid;place-items:center;font:800 calc(var(--t)*.46)/1 var(--ui);color:#fff;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.45);font-style:normal;transform:none}
 .bd.ok{background:#1C7A55}.bd.no{background:#B3322C}
@@ -1325,8 +1327,9 @@ function humanPlay() {
         }
       } else if (prefs.bestMiss) {
         const seen = new Set(), ws = [];
-        for (const m of all) if (m.score === max && !seen.has(m.words[0].word)) { seen.add(m.words[0].word); ws.push(m.words[0].word); }
-        best = {ok: false, score: max, alt: ws};
+        const shows = [];
+        for (const m of all) if (m.score === max && !seen.has(m.words[0].word)) { seen.add(m.words[0].word); ws.push(m.words[0].word); shows.push(m.placed.map(q => ({r: q.r, c: q.c, ch: q.ch, joker: q.joker}))); }
+        best = {ok: false, score: max, alt: ws, shows};
       }
     } catch (e) { best = null; }
   }
@@ -1334,7 +1337,7 @@ function humanPlay() {
   if (best) {
     const lst = best.alt.slice(0, 5).join(', ') + (best.alt.length > 5 ? ` (+${best.alt.length - 5})` : '');
     if (best.ok) toast(`✓ En iyi hamle (${best.score} puan)${best.alt.length ? '\nEşit değerde diğer hamleler: ' + lst : ''}`, 6000);
-    else toast(`En iyi hamle: ${lst} (${best.score} puan)`, 6000);
+    else { toast(`En iyi hamle: ${lst} (${best.score} puan)`, 6000); showGhosts(best.shows.slice(0, 5)); }
   }
   afterMove('human', ev);
 }
@@ -1353,6 +1356,18 @@ function commit(who, placed, ev) {
   Sound.woop();
   renderAll(); floatScore(edge.r * N + edge.c, ev.score, who);
   scrollToLast();
+}
+let ghostT = [];
+function clearGhosts() { ghostT.forEach(clearTimeout); ghostT = []; $$('.ghostwrap').forEach(x => x.remove()); }
+function showGhosts(list) {   // beste Zuege nacheinander je 0,5 s als halbtransparente Steine auf dem Feld einblenden
+  clearGhosts();
+  list.forEach((pl, i) => {
+    ghostT.push(setTimeout(() => {
+      $$('.ghostwrap').forEach(x => x.remove());
+      for (const q of pl) { const d = cells[q.r * N + q.c]; if (d) d.insertAdjacentHTML('beforeend', `<div class="ghostwrap">${tileHTML(q.ch, q.joker, '')}</div>`); }
+    }, 500 + i * 650));
+    ghostT.push(setTimeout(() => { $$('.ghostwrap').forEach(x => x.remove()); }, 500 + i * 650 + 500));
+  });
 }
 function scrollToLast() {
   const w = $('#boardWrap'); if (!w.classList.contains('zoomed') || !G.last) return;
